@@ -324,7 +324,7 @@ process_data <- function(args, x, y, weights, validation, missing_validation) {
             ,
             drop = FALSE
           ]),
-          params = list(feature_pre_filter = FALSE, args$params),
+          params = c(list(feature_pre_filter = FALSE), args$params),
           weight = weights[val_index]
         ),
         args$main_args_dataset
