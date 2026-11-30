@@ -24,16 +24,16 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/tidymodels/bonsai/blob/v0.4.1/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/tidymodels/bonsai/blob/v0.5.0/DESCRIPTION)
 
 Falbel D, Damiani A, Hogervorst R, Kuhn M, Couch S, Hvitfeldt E (2026).
-*bonsai: Model Wrappers for Tree-Based Models*. R package version 0.4.1,
+*bonsai: Model Wrappers for Tree-Based Models*. R package version 0.5.0,
 <https://bonsai.tidymodels.org/>.
 
     @Manual{,
       title = {bonsai: Model Wrappers for Tree-Based Models},
       author = {Daniel Falbel and Athos Damiani and Roel M. Hogervorst and Max Kuhn and Simon Couch and Emil Hvitfeldt},
       year = {2026},
-      note = {R package version 0.4.1},
+      note = {R package version 0.5.0},
       url = {https://bonsai.tidymodels.org/},
     }
