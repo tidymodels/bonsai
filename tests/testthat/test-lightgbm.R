@@ -313,6 +313,59 @@ test_that("bonsai applies dataset parameters (#77)", {
   expect_true(pars_fit_1$fit$params$linear_tree)
 })
 
+test_that("bonsai applies dataset parameters to validation dataset", {
+  skip_if_not_installed("lightgbm")
+  skip_if_not_installed("modeldata")
+
+  data("penguins", package = "modeldata")
+  penguins <- penguins[complete.cases(penguins), ]
+
+  args <- sort_args(list(
+    num_iterations = 5,
+    learning_rate = 0.1,
+    max_depth = -1,
+    feature_fraction_bynode = 1,
+    min_data_in_leaf = 20,
+    min_gain_to_split = 0,
+    bagging_fraction = 1,
+    early_stopping_round = 3,
+    linear_tree = TRUE,
+    max_bin = 15,
+    objective = "regression"
+  ))
+  processed <- process_data(
+    args,
+    x = penguins[, setdiff(names(penguins), "bill_length_mm")],
+    y = penguins$bill_length_mm,
+    weights = NULL,
+    validation = 0.2,
+    missing_validation = FALSE
+  )
+
+  expect_equal(
+    processed$main_args_train$valids$validation$get_params(),
+    processed$main_args_train$data$get_params()
+  )
+  expect_equal(
+    processed$main_args_train$valids$validation$get_params(),
+    list(feature_pre_filter = FALSE, linear_tree = TRUE, max_bin = 15)
+  )
+
+  # LightGBM should not warn about an unnamed nested parameter list
+  out <- utils::capture.output(
+    boost_tree(trees = 5, stop_iter = 3) |>
+      set_engine(
+        "lightgbm",
+        linear_tree = TRUE,
+        validation = 0.2,
+        verbose = 0
+      ) |>
+      set_mode("regression") |>
+      fit(bill_length_mm ~ ., data = penguins)
+  )
+  expect_false(any(grepl("Unknown parameter", out, fixed = TRUE)))
+})
+
 test_that("bonsai correctly determines objective when label is a factor", {
   skip_if_not_installed("lightgbm")
   skip_if_not_installed("modeldata")
