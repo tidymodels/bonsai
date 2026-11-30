@@ -2,6 +2,12 @@
 
 ## bonsai (development version)
 
+## bonsai 0.5.0
+
+CRAN release: 2026-11-26
+
+### Improvements
+
 - Engine-specific tuning parameters are now registered with parsnip:
   `num_leaves`, `lambda_l1`, `lambda_l2`, and `scale_pos_weight` for
   `boost_tree(engine = "lightgbm")`; `mincriterion`, `testtype`, and
