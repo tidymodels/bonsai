@@ -779,6 +779,136 @@ test_that("multi_predict() predicts classes if 'type' not given ", {
   ))
 })
 
+test_that("multi_predict() supports type = 'raw' for lightgbm classification", {
+  skip_if_not_installed("lightgbm")
+  skip_if_not_installed("modeldata")
+
+  suppressPackageStartupMessages({
+    library(lightgbm)
+    library(dplyr)
+  })
+
+  data("penguins", package = "modeldata")
+  penguins <- penguins[complete.cases(penguins), ]
+  penguins_subset_numeric <-
+    penguins[1:10, ] |>
+    mutate(across(where(is.character), \(x) as.factor(x))) |>
+    mutate(across(where(is.factor), \(x) as.integer(x) - 1))
+
+  num_iterations <- 5
+  trees_vec <- c(4, 1, 3)
+
+  # multiclass -----------------------------------------------------------------
+  clf_multiclass_fit <-
+    boost_tree(trees = num_iterations) |>
+    set_engine("lightgbm") |>
+    set_mode("classification") |>
+    fit(species ~ ., data = penguins)
+
+  new_data_multi <-
+    penguins_subset_numeric |>
+    select(-species) |>
+    as.matrix()
+
+  multi_raw <- multi_predict(
+    clf_multiclass_fit,
+    new_data = new_data_multi[1:3, , drop = FALSE],
+    trees = trees_vec,
+    type = "raw"
+  )
+
+  expect_true(is.array(multi_raw))
+  expect_equal(dim(multi_raw), c(3, 3, length(trees_vec)))
+
+  sorted_trees <- sort(trees_vec)
+  for (i in seq_along(sorted_trees)) {
+    expected <- clf_multiclass_fit$fit$predict(
+      new_data_multi[1:3, , drop = FALSE],
+      num_iteration = sorted_trees[i],
+      rawscore = TRUE
+    ) |>
+      reshape_lightgbm_multiclass_preds(num_rows = 3)
+    expect_equal(multi_raw[, , i], expected)
+  }
+
+  multi_raw_single_row <- multi_predict(
+    clf_multiclass_fit,
+    new_data = new_data_multi[1, , drop = FALSE],
+    trees = seq_len(4),
+    type = "raw"
+  )
+  expect_equal(dim(multi_raw_single_row), c(1, 3, 4))
+
+  # binary ---------------------------------------------------------------------
+  clf_binary_fit <-
+    boost_tree(trees = num_iterations) |>
+    set_engine("lightgbm") |>
+    set_mode("classification") |>
+    fit(sex ~ ., data = penguins)
+
+  new_data_bin <-
+    penguins_subset_numeric |>
+    select(-sex) |>
+    as.matrix()
+
+  bin_raw <- multi_predict(
+    clf_binary_fit,
+    new_data = new_data_bin[1:3, , drop = FALSE],
+    trees = trees_vec,
+    type = "raw"
+  )
+
+  expect_true(is.matrix(bin_raw))
+  expect_equal(dim(bin_raw), c(3, length(trees_vec)))
+
+  for (i in seq_along(sorted_trees)) {
+    expected <- clf_binary_fit$fit$predict(
+      new_data_bin[1:3, , drop = FALSE],
+      num_iteration = sorted_trees[i],
+      rawscore = TRUE
+    )
+    expect_equal(bin_raw[, i], expected)
+  }
+
+  bin_raw_single_row <- multi_predict(
+    clf_binary_fit,
+    new_data = new_data_bin[1, , drop = FALSE],
+    trees = seq_len(4),
+    type = "raw"
+  )
+  expect_equal(dim(bin_raw_single_row), c(1, 4))
+
+  # invalid prediction types ---------------------------------------------------
+  expect_error(
+    multi_predict(
+      clf_multiclass_fit,
+      new_data = new_data_multi[1:3, , drop = FALSE],
+      trees = 1:3,
+      type = "invalid"
+    )
+  )
+
+  reg_fit <-
+    boost_tree(trees = num_iterations) |>
+    set_engine("lightgbm") |>
+    set_mode("regression") |>
+    fit(bill_length_mm ~ ., data = penguins)
+
+  new_data_reg <-
+    penguins_subset_numeric |>
+    select(-bill_length_mm) |>
+    as.matrix()
+
+  expect_error(
+    multi_predict(
+      reg_fit,
+      new_data = new_data_reg[1:3, , drop = FALSE],
+      trees = 1:3,
+      type = "raw"
+    )
+  )
+})
+
 test_that("lightgbm with case weights", {
   skip_if_not_installed("lightgbm")
   skip_if_not_installed("modeldata")

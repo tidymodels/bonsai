@@ -487,7 +487,23 @@ multi_predict._lgb.Booster <- function(
     )
   }
 
+  if (object$spec$mode == "regression") {
+    if (is.null(type)) {
+      type <- "numeric"
+    }
+    type <- rlang::arg_match(type, "numeric")
+  } else {
+    if (is.null(type)) {
+      type <- "class"
+    }
+    type <- rlang::arg_match(type, c("class", "prob", "raw"))
+  }
+
   trees <- sort(trees)
+
+  if (type == "raw") {
+    return(lightgbm_raw_by_trees(object, new_data, trees, ...))
+  }
 
   res <- map_df(
     trees,
@@ -501,6 +517,37 @@ multi_predict._lgb.Booster <- function(
   names(res) <- NULL
 
   tibble::tibble(.pred = res)
+}
+
+lightgbm_raw_by_trees <- function(object, new_data, trees, ...) {
+  preds <- lapply(
+    trees,
+    function(tree) {
+      predict_lightgbm_classification_raw(
+        object,
+        new_data,
+        num_iteration = tree,
+        ...
+      )
+    }
+  )
+
+  n_obs <- nrow(new_data)
+  n_trees <- length(trees)
+
+  if (n_trees == 0) {
+    return(numeric(0))
+  }
+
+  if (is.matrix(preds[[1]])) {
+    n_classes <- ncol(preds[[1]])
+    return(array(
+      unlist(preds, use.names = FALSE),
+      dim = c(n_obs, n_classes, n_trees)
+    ))
+  }
+
+  matrix(unlist(preds, use.names = FALSE), nrow = n_obs, ncol = n_trees)
 }
 
 lightgbm_by_tree <- function(tree, object, new_data, type = NULL) {
